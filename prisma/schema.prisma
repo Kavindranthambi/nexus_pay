@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // Can easily be changed to "postgresql" for production
+}
+
+model User {
+  id                    String        @id @default(uuid())
+  name                  String
+  phone                 String        @unique
+  upiId                 String        @unique
+  avatar                String?
+  bankName              String
+  accountNumber         String
+  ifsc                  String
+  balance               Float         @default(0.0)
+  level                 Int           @default(1)
+  biometricEnabled      Boolean       @default(false)
+  transactionPinEnabled Boolean       @default(true)
+  twoFactorEnabled      Boolean       @default(false)
+  marketingNotifications Boolean      @default(false)
+  displayLanguage       String        @default("English")
+  profileCompletion     Int           @default(0)
+
+  // Relationships
+  sentTransactions      Transaction[] @relation("SentTransactions")
+  receivedTransactions  Transaction[] @relation("ReceivedTransactions")
+  sessions              Session[]
+  blocksCreated         Block[]
+}
+
+model Transaction {
+  id              String   @id @default(uuid())
+  amount          Float
+  timestamp       DateTime @default(now())
+  type            String   // "sent" | "received"
+  status          String   // "completed" | "flagged" | "syncing" | "failed"
+  method          String   // "upi" | "qr" | "nfc"
+  note            String?
+  fraudScore      Int?
+  riskLevel       String?  // "low" | "medium" | "high"
+  isOffline       Boolean  @default(false)
+  
+  // Offline-specific
+  encrypted       Boolean  @default(false)
+  localLedgerId   String?  // UUID of local offline chain proof
+  nonce           Int?     // Sequence number for offline chain
+
+  // Foreign Keys
+  senderId        String
+  receiverId      String
+  blockId         String?
+
+  // Relations
+  sender          User     @relation("SentTransactions", fields: [senderId], references: [id])
+  receiver        User     @relation("ReceivedTransactions", fields: [receiverId], references: [id])
+  block           Block?   @relation(fields: [blockId], references: [id])
+
+  @@index([senderId])
+  @@index([receiverId])
+}
+
+model Block {
+  id              String   @id @default(uuid())
+  index           Int      @unique
+  timestamp       DateTime @default(now())
+  previousHash    String
+  hash            String   @unique
+  nonce           Int
+  merkleRoot      String
+  validator       String
+
+  // Foreign Key
+  creatorId       String
+  creator         User     @relation(fields: [creatorId], references: [id])
+
+  // Transactions inside this block
+  transactions    Transaction[]
+}
+
+model Session {
+  id              String   @id @default(uuid())
+  refreshToken    String   @unique // Hashed token stored here
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime
+  deviceInfo      String?
+
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model FraudAlert {
+  id                 String   @id @default(uuid())
+  transactionId      String   @unique
+  title              String
+  message            String
+  amount             Float
+  receiverName       String
+  score              Int
+  severity           String   // "low" | "medium" | "high"
+  reasons            String   // Stored as JSON string
+  recommendedActions String   // Stored as JSON string
+  createdAt          DateTime @default(now())
+}

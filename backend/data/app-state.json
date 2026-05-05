@@ -1,0 +1,282 @@
+{
+  "auth": {
+    "otpCode": "540831",
+    "requestedAt": 1777949171674,
+    "verifiedAt": 1777949361446,
+    "token": "token_8ec568e6-91c6-40d6-854b-d93199188b0b"
+  },
+  "user": {
+    "id": "usr_nexus_001",
+    "name": "Alex Marshall",
+    "phone": "+91 98765 00482",
+    "upiId": "alex@nexuspay",
+    "avatar": "AM",
+    "bankName": "HDFC Bank",
+    "accountNumber": "**** 4421",
+    "ifsc": "HDFC0001188",
+    "balance": 12156.8,
+    "level": 4,
+    "biometricEnabled": true,
+    "transactionPinEnabled": true,
+    "twoFactorEnabled": true,
+    "marketingNotifications": false,
+    "displayLanguage": "English",
+    "profileCompletion": 92
+  },
+  "contacts": [
+    {
+      "id": "cnt_sarah",
+      "name": "Sarah",
+      "phone": "+91 98450 00121",
+      "upiId": "sarah@upi",
+      "avatar": "https://i.pravatar.cc/100?img=32",
+      "handle": "@Sarah",
+      "recent": true
+    },
+    {
+      "id": "cnt_david",
+      "name": "David",
+      "phone": "+91 98450 00122",
+      "upiId": "david@upi",
+      "avatar": "https://i.pravatar.cc/100?img=12",
+      "handle": "@David",
+      "recent": true
+    },
+    {
+      "id": "cnt_elena",
+      "name": "Elena",
+      "phone": "+91 98450 00123",
+      "upiId": "elena@upi",
+      "avatar": "https://i.pravatar.cc/100?img=47",
+      "handle": "@Elena",
+      "recent": true
+    },
+    {
+      "id": "cnt_marcus",
+      "name": "Marcus",
+      "phone": "+91 98450 00124",
+      "upiId": "marcus@upi",
+      "avatar": "https://i.pravatar.cc/100?img=59",
+      "handle": "@Marcus",
+      "recent": false
+    },
+    {
+      "id": "cnt_arjun",
+      "name": "Arjun Malhotra",
+      "phone": "+91 98450 00125",
+      "upiId": "arjun@upi",
+      "avatar": "https://i.pravatar.cc/100?img=15",
+      "handle": "@Arjun",
+      "recent": false
+    },
+    {
+      "id": "cnt_james",
+      "name": "James Doe",
+      "phone": "+91 98450 00126",
+      "upiId": "james@upi",
+      "avatar": "https://i.pravatar.cc/100?img=19",
+      "handle": "@James",
+      "recent": false
+    }
+  ],
+  "transactions": [
+    {
+      "id": "txn_9e456357",
+      "sender": "alex@nexuspay",
+      "senderName": "Alex Marshall",
+      "receiver": "elena@upi",
+      "receiverName": "Elena",
+      "amount": 249,
+      "timestamp": 1777949194476,
+      "type": "sent",
+      "status": "completed",
+      "upiId": "elena@upi",
+      "method": "upi",
+      "note": "Lunch split with @Elena",
+      "mentionHandle": "@Elena",
+      "blockHash": "5d1fd21eb0f209351f741156dafffde3fd51d49694a162194e32eef501bfae07",
+      "blockNumber": 3,
+      "fraudScore": 54,
+      "riskLevel": "medium",
+      "isOffline": false,
+      "encrypted": false,
+      "localChainProof": {
+        "queuedAt": 1777949194476,
+        "localLedgerId": "local_51d80e9c"
+      }
+    },
+    {
+      "id": "txn_starbucks_001",
+      "sender": "alex@nexuspay",
+      "senderName": "Alex Marshall",
+      "receiver": "starbucks@upi",
+      "receiverName": "Starbucks Coffee",
+      "amount": 12.5,
+      "timestamp": 1777940476211,
+      "type": "sent",
+      "status": "completed",
+      "upiId": "starbucks@upi",
+      "method": "upi",
+      "note": "Coffee",
+      "mentionHandle": null,
+      "blockHash": "blk_001",
+      "blockNumber": 1,
+      "fraudScore": 12,
+      "riskLevel": "low",
+      "isOffline": false,
+      "encrypted": false,
+      "localChainProof": null
+    },
+    {
+      "id": "txn_market_002",
+      "sender": "alex@nexuspay",
+      "senderName": "Alex Marshall",
+      "receiver": "localmarket@upi",
+      "receiverName": "Local Supermarket",
+      "amount": 48.2,
+      "timestamp": 1777882876211,
+      "type": "sent",
+      "status": "completed",
+      "upiId": "localmarket@upi",
+      "method": "qr",
+      "note": "Groceries",
+      "mentionHandle": null,
+      "blockHash": "blk_001",
+      "blockNumber": 1,
+      "fraudScore": 18,
+      "riskLevel": "low",
+      "isOffline": false,
+      "encrypted": false,
+      "localChainProof": null
+    },
+    {
+      "id": "txn_unknown_003",
+      "sender": "alex@nexuspay",
+      "senderName": "Alex Marshall",
+      "receiver": "unknown@upi",
+      "receiverName": "Unknown Payee",
+      "amount": 500,
+      "timestamp": 1777818076211,
+      "type": "sent",
+      "status": "flagged",
+      "upiId": "unknown@upi",
+      "method": "upi",
+      "note": "Pending review",
+      "mentionHandle": "@James",
+      "blockHash": null,
+      "blockNumber": null,
+      "fraudScore": 82,
+      "riskLevel": "high",
+      "isOffline": false,
+      "encrypted": false,
+      "localChainProof": null
+    },
+    {
+      "id": "txn_metro_004",
+      "sender": "alex@nexuspay",
+      "senderName": "Alex Marshall",
+      "receiver": "metro@offline",
+      "receiverName": "Metro Transit Fare",
+      "amount": 45,
+      "timestamp": 1777926076211,
+      "type": "sent",
+      "status": "completed",
+      "upiId": "metro@offline",
+      "method": "nfc",
+      "note": "Offline metro tap",
+      "mentionHandle": null,
+      "blockHash": "904344a201c55b9c3f4ba4e3b35c61a0a0e202da1f74667493844116a52fc0ab",
+      "blockNumber": 2,
+      "fraudScore": 14,
+      "riskLevel": "low",
+      "isOffline": false,
+      "encrypted": false,
+      "localChainProof": {
+        "queuedAt": 1777926076211,
+        "localLedgerId": "local_ledger_001"
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "index": 0,
+      "timestamp": 1777688476211,
+      "transactions": [],
+      "previousHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "aeebad4a796fcc2e15dc4c6061b45ed9b373f26adfc798ca7d2d8cc58182718e",
+      "nonce": 0,
+      "merkleRoot": "0000000000000000000000000000000000000000000000000000000000000000",
+      "validator": "NexusPay Genesis"
+    },
+    {
+      "index": 1,
+      "timestamp": 1777947676213,
+      "transactions": [
+        "txn_starbucks_001",
+        "txn_market_002"
+      ],
+      "previousHash": "aeebad4a796fcc2e15dc4c6061b45ed9b373f26adfc798ca7d2d8cc58182718e",
+      "hash": "83916fc6a03953518e72765181ed86ab191d6104f63d71f0c4363ac223caed7c",
+      "nonce": 7407,
+      "merkleRoot": "653d72fbbe1d5f59440f8ba0c7b4d4816837ba8c3d68ac6f83d1e12ef805a1a4",
+      "validator": "NexusPay Validator"
+    },
+    {
+      "index": 2,
+      "timestamp": 1777947753224,
+      "transactions": [
+        "txn_metro_004"
+      ],
+      "previousHash": "83916fc6a03953518e72765181ed86ab191d6104f63d71f0c4363ac223caed7c",
+      "hash": "904344a201c55b9c3f4ba4e3b35c61a0a0e202da1f74667493844116a52fc0ab",
+      "nonce": 7551,
+      "merkleRoot": "83daf2dfff9c7c5ed53efe16a1fbafc1ceb0a59a518ed122eaf1cf4189994ed5",
+      "validator": "NexusPay Validator"
+    },
+    {
+      "index": 3,
+      "timestamp": 1777949223249,
+      "transactions": [
+        "txn_9e456357"
+      ],
+      "previousHash": "904344a201c55b9c3f4ba4e3b35c61a0a0e202da1f74667493844116a52fc0ab",
+      "hash": "5d1fd21eb0f209351f741156dafffde3fd51d49694a162194e32eef501bfae07",
+      "nonce": 1926,
+      "merkleRoot": "e6dd20035f101d60c5b533bd28f6642cf9bd482e0da1e810169fbbabb73ebc22",
+      "validator": "NexusPay Validator"
+    }
+  ],
+  "fraudAlerts": [
+    {
+      "id": "alert_001",
+      "transactionId": "txn_unknown_003",
+      "title": "High Risk Detected",
+      "message": "Significant anomalies found in this transaction pattern.",
+      "amount": 1250,
+      "receiverName": "James Doe",
+      "score": 91,
+      "severity": "high",
+      "reasons": [
+        "Unusual location",
+        "Atypical timing",
+        "New payee relationship"
+      ],
+      "recommendedActions": [
+        "Confirm payee identity over a separate secure channel.",
+        "Verify account details before retrying.",
+        "Do not proceed if payment was not initiated by you."
+      ],
+      "createdAt": 1777942276211
+    }
+  ],
+  "offlineQueue": [],
+  "qrProfiles": [
+    {
+      "id": "qr_demo_001",
+      "upiId": "merchant@nexuspay",
+      "merchantName": "NexusPay Cafe",
+      "amount": 249,
+      "note": "Cappuccino Combo"
+    }
+  ]
+}

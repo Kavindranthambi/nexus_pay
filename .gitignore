@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dev.db
+.api.err.log
+.api.log
+.vite-dev.err.log
+.vite-dev.log
+.codex-temp-pdf/
+android/app/build/
+*.apk
