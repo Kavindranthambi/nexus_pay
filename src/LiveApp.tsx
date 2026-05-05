@@ -29,7 +29,7 @@ import { createAndMineBlock } from "./lib/blockchain";
 import { signQRPayload } from "./lib/qrCrypto";
 import { getLatestBlock, saveBlock, saveOfflineTransaction } from "./lib/db";
 
-const API_BASE = "http://127.0.0.1:8081/api";
+const API_BASE = import.meta.env.DEV ? "http://127.0.0.1:8081/api" : "/api";
 const TOKEN_KEY = "nexuspay_token";
 
 type AppView =
