@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://nexuspay-api.onrender.com/api/:path*"
+      "destination": "https://nexus-pay-mg9h.onrender.com/api/:path*"
     }
   ]
 }
