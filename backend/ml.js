@@ -6,11 +6,11 @@ export class FraudDetectionML {
     // W2: Hour (unusual hours -> higher fraud risk)
     // W3: Receiver History (new receiver -> higher fraud risk)
     this.weights = {
-      amount: 0.8,
-      hour: -0.4, // negative because early morning hours (0-5) are higher risk, so we want lower hours to increase the score
-      history: -0.9, // negative because more history -> lower risk
+      amount: 0.75, // Slightly tuned for better balance
+      hour: 0.6, // Positive: directly encode unusual hour risk
+      history: -0.85, // Negative: more history reduces risk
     };
-    this.bias = -1.5; // Base threshold
+    this.bias = -1.2; // Adjusted base threshold for better calibration
   }
 
   // Sigmoid activation function
@@ -20,15 +20,34 @@ export class FraudDetectionML {
 
   // Normalize inputs to a 0-1 scale to feed into the model
   normalize(amount, hour, historyCount) {
-    // Assume max normal transfer is 100,000 for scaling
-    const normAmount = Math.min(amount / 100000, 1);
+    // Amount: log-scale normalization for better handling of large transfers
+    // Typical safe transfer: ₹5,000; above ₹50,000 is high-risk
+    const normAmount = Math.log(amount + 1) / Math.log(50000 + 1);
     
-    // Scale hour (0-23) so that 3 AM is highly unusual, 12 PM is normal
-    // We can center it around unusual hours. For simplicity, just divide by 24.
-    const normHour = hour / 24;
+    // Hour: curved risk scoring for unusual hours
+    // Peak risk at 0-6 AM (sleep hours), lowest risk at 9-17 (business hours)
+    let hourRisk = 0;
+    if (hour >= 0 && hour <= 6) {
+      // Steep curve for unusual hours: 0-6 AM gets 0.7-1.0 risk
+      hourRisk = 0.7 + (6 - hour) / 10;
+    } else if (hour >= 7 && hour <= 8) {
+      // Morning transition: moderate risk
+      hourRisk = 0.4;
+    } else if (hour >= 9 && hour <= 17) {
+      // Business hours: minimal risk
+      hourRisk = 0.1;
+    } else if (hour >= 18 && hour <= 21) {
+      // Evening: low-moderate risk
+      hourRisk = 0.3;
+    } else {
+      // Night (22-23): moderate-high risk
+      hourRisk = 0.6;
+    }
+    const normHour = hourRisk;
     
-    // Scale history. Anything over 10 transactions is very safe (1.0).
-    const normHistory = Math.min(historyCount / 10, 1);
+    // History: logarithmic scaling (history is protective)
+    // 0 transactions = 0.0, 1-5 = 0.3-0.6, 10+ = 0.8+
+    const normHistory = historyCount === 0 ? 0 : Math.min(Math.log(historyCount + 1) / Math.log(11), 1);
 
     return { normAmount, normHour, normHistory };
   }
@@ -45,10 +64,17 @@ export class FraudDetectionML {
 
     // Additional hardcoded risk penalties to simulate a more complex decision tree combined with LR
     let penalty = 0;
-    if (amount > 50000) penalty += 2; // High velocity threshold
-    if (amount > 10000) penalty += 1; // Moderate amount penalty for larger transfers
+    if (amount > 25000) penalty += 1.5; // High amount threshold (applies new threshold)
+    if (amount > 10000) penalty += 0.8; // Moderate amount penalty
+    if (amount > 5000) penalty += 0.3; // Slight penalty for mid-range transfers
     if (hour <= 5) penalty += 1.5; // Atypical timing
-    if (historyCount === 0) penalty += amount > 1000 ? 1.8 : 0.5; // Unknown payee is less risky for very small amounts
+    if (historyCount === 0) {
+      // Graduated penalty for new recipients based on amount
+      if (amount > 2000) penalty += 1.6;
+      else if (amount > 1000) penalty += 1.2;
+      else if (amount > 500) penalty += 0.6;
+      else penalty += 0.2;
+    }
 
     // Final activation
     const probability = this.sigmoid(z + penalty);
@@ -63,16 +89,18 @@ export class FraudDetectionML {
     const recommendation = score >= 75 ? "block" : score >= 40 ? "verify" : "allow";
 
     const reasons = [];
-    if (amount > 10000) reasons.push("Large transfer amount detected by ML model");
+    if (amount > 25000) reasons.push("Very large transfer amount requires verification");
+    else if (amount > 10000) reasons.push("Large transfer amount detected by ML model");
     if (hour <= 5) reasons.push("Transaction timing flagged as anomalous by ML model");
-    if (historyCount === 0) reasons.push("Payee network distance indicates high risk");
+    if (historyCount === 0) reasons.push(`New payee detected (risk increases with amount)`);
 
     return {
       score,
       riskLevel,
       recommendation,
+      modelVersion: "v2.0-improved",
       reasons,
-      confidence: (Math.max(probability, 1 - probability) * 100).toFixed(1) + "%"
+      confidence: (Math.abs(probability - 0.5) * 2 * 100).toFixed(1) + "%"
     };
   }
 }
