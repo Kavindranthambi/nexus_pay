@@ -42,6 +42,7 @@ type AppView =
   | "verify"
   | "home"
   | "send"
+  | "topup"
   | "scan"
   | "offline"
   | "activity"
@@ -208,6 +209,8 @@ export default function LiveApp() {
   const [sendNote, setSendNote] = useState("Lunch split with @Elena");
   const [sendMethod, setSendMethod] = useState("upi");
   const [sendOffline, setSendOffline] = useState(false);
+  const [topupAmount, setTopupAmount] = useState("1000");
+  const [topupNote, setTopupNote] = useState("Top-up via bank transfer");
   const [mentionResults, setMentionResults] = useState<Array<{ id: string; handle: string; name: string; upiId: string }>>([]);
   const [scanResult, setScanResult] = useState<{ upiId: string; merchantName: string; amount: number; note: string } | null>(null);
   const [securityAssessment, setSecurityAssessment] = useState<{ score: number; riskLevel: string; reasons: string[]; recommendation?: string } | null>(null);
@@ -454,6 +457,32 @@ export default function LiveApp() {
   async function refreshHome() {
     if (!token) return;
     await loadBootstrap(token);
+  }
+
+  async function topupBalance() {
+    if (!token) return;
+    const amount = Number(topupAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Please enter a valid top-up amount");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setIsSubmitting(true);
+      setError("");
+      await api("/wallet/topup", {
+        method: "POST",
+        body: JSON.stringify({ amount, note: topupNote }),
+      }, token);
+      await refreshHome();
+      setView("success");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Top-up failed");
+    } finally {
+      setLoading(false);
+      setIsSubmitting(false);
+    }
   }
 
   async function sendPayment() {
@@ -744,6 +773,7 @@ export default function LiveApp() {
                 isOnline={isOnline}
                 onRefresh={refreshHome}
                 onSend={() => setView("send")}
+                onTopup={() => setView("topup")}
                 onScan={() => setView("scan")}
                 onActivity={() => setView("activity")}
                 onOffline={() => setView("offline")}
@@ -779,6 +809,17 @@ export default function LiveApp() {
                 onSubmit={sendPayment}
                 isSubmitting={isSubmitting}
                 securityAssessment={securityAssessment}
+              />
+            ) : null}
+            {isReady && view === "topup" ? (
+              <TopupScreen
+                amount={topupAmount}
+                note={topupNote}
+                onBack={() => setView("home")}
+                onAmountChange={setTopupAmount}
+                onNoteChange={setTopupNote}
+                onSubmit={topupBalance}
+                isSubmitting={isSubmitting}
               />
             ) : null}
             {isReady && view === "scan" ? (
@@ -1008,6 +1049,7 @@ function HomeScreen({
   isOnline: boolean;
   onRefresh: () => void;
   onSend: () => void;
+  onTopup: () => void;
   onScan: () => void;
   onActivity: () => void;
   onOffline: () => void;
@@ -1047,6 +1089,7 @@ function HomeScreen({
 
         <section className="quick-grid">
           <ActionCard icon={<Send size={18} />} label="Send" onClick={onSend} />
+          <ActionCard icon={<ArrowUpRight size={18} />} label="Top Up" onClick={onTopup} />
           <ActionCard icon={<QrCode size={18} />} label="Scan QR" onClick={onScan} />
           <ActionCard icon={<WifiOff size={18} />} label="Offline" onClick={onOffline} />
           <ActionCard icon={<Clock3 size={18} />} label="History" onClick={onActivity} />
@@ -1857,6 +1900,55 @@ function ProfileScreen({
           <CheckCircle2 size={12} />
           <span>V1.0 Build • Production Audit Passed</span>
         </div>
+      </div>
+    </section>
+  );
+}
+
+function TopupScreen({ amount, note, onBack, onAmountChange, onNoteChange, onSubmit, isSubmitting }: {
+  amount: string;
+  note: string;
+  onBack: () => void;
+  onAmountChange: (value: string) => void;
+  onNoteChange: (value: string) => void;
+  onSubmit: () => void;
+  isSubmitting: boolean;
+}) {
+  return (
+    <section className="screen">
+      <AppBar title="Top Up Wallet" onBack={onBack} onSettings={() => {}} />
+      <div className="screen-scroll padded">
+        <div className="field-card">
+          <label>Amount to Top Up</label>
+          <div className="amount-panel">
+            <span className="amount-symbol">₹</span>
+            <input value={amount} onChange={(e) => onAmountChange(e.target.value)} placeholder="Enter amount" />
+          </div>
+        </div>
+
+        <div className="field-card">
+          <label>Note</label>
+          <textarea value={note} onChange={(e) => onNoteChange(e.target.value)} rows={3} />
+        </div>
+
+        <div className="info-card">
+          <Shield size={18} />
+          <div>
+            <strong>Instant balance top-up</strong>
+            <span>Your wallet balance will be updated immediately after successful top-up.</span>
+          </div>
+        </div>
+
+        <button className="primary-button large-gap" onClick={onSubmit} disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <RefreshCw size={18} className="spin" />
+              Processing...
+            </>
+          ) : (
+            <>Top Up Wallet</>
+          )}
+        </button>
       </div>
     </section>
   );

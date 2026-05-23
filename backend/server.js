@@ -763,6 +763,49 @@ const server = createServer(async (req, res) => {
         return;
       }
 
+      if (req.method === "POST" && pathname === "/api/wallet/topup") {
+        const body = await parseBody(req);
+        const amount = Number(body.amount);
+        const note = body.note || "Wallet top-up";
+        if (!Number.isFinite(amount) || amount <= 0) {
+          sendJson(res, 400, { success: false, message: "Valid top-up amount is required" });
+          return;
+        }
+
+        state.user.balance = Number((state.user.balance + amount).toFixed(2));
+        const topupTransaction = {
+          id: `txn_topup_${randomUUID().slice(0, 8)}`,
+          sender: "system@nexuspay",
+          senderName: "NexusPay Wallet",
+          receiver: state.user.upiId,
+          receiverName: state.user.name,
+          amount,
+          timestamp: Date.now(),
+          type: "received",
+          status: "completed",
+          upiId: state.user.upiId,
+          method: "wallet",
+          note,
+          mentionHandle: null,
+          blockHash: null,
+          blockNumber: null,
+          fraudScore: 0,
+          riskLevel: "low",
+          isOffline: false,
+          encrypted: false,
+          localChainProof: null,
+        };
+
+        state.transactions.unshift(topupTransaction);
+        saveState();
+        sendJson(res, 200, {
+          success: true,
+          balance: state.user.balance,
+          transaction: topupTransaction,
+        });
+        return;
+      }
+
       if (req.method === "GET" && pathname === "/api/offline/queue") {
         sendJson(res, 200, state.offlineQueue);
         return;
