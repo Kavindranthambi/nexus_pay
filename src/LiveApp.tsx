@@ -5,10 +5,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Bell,
   CheckCircle2,
+  ChevronRight,
   Clock3,
+  Database,
   Fingerprint,
   Home,
   LoaderCircle,
@@ -19,6 +22,7 @@ import {
   Send,
   Settings,
   Shield,
+  ShieldCheck,
   Smartphone,
   User,
   Wifi,
@@ -27,9 +31,9 @@ import {
 
 import { createAndMineBlock } from "./lib/blockchain";
 import { signQRPayload } from "./lib/qrCrypto";
-import { getLatestBlock, saveBlock, saveOfflineTransaction } from "./lib/db";
+import { getLatestBlock, saveBlock, saveOfflineTransaction, getAllBlocks, getPendingTransactions, markTransactionSynced } from "./lib/db";
 
-const API_BASE = import.meta.env.DEV ? "http://127.0.0.1:8081/api" : "/api";
+const API_BASE = (import.meta as any).env?.DEV ? "http://127.0.0.1:8081/api" : "/api";
 const TOKEN_KEY = "nexuspay_token";
 
 type AppView =
@@ -206,7 +210,7 @@ export default function LiveApp() {
   const [sendOffline, setSendOffline] = useState(false);
   const [mentionResults, setMentionResults] = useState<Array<{ id: string; handle: string; name: string; upiId: string }>>([]);
   const [scanResult, setScanResult] = useState<{ upiId: string; merchantName: string; amount: number; note: string } | null>(null);
-  const [securityAssessment, setSecurityAssessment] = useState<{ score: number; riskLevel: string; reasons: string[] } | null>(null);
+  const [securityAssessment, setSecurityAssessment] = useState<{ score: number; riskLevel: string; reasons: string[]; recommendation?: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localBlocks, setLocalBlocks] = useState<any[]>([]);
   const [syncProgress, setSyncProgress] = useState(0);
@@ -224,8 +228,58 @@ export default function LiveApp() {
     void loadBootstrap(token);
   }, [token]);
 
+  async function loadLocalPending() {
+    try {
+      const pendingTxs = await getPendingTransactions();
+      if (pendingTxs.length === 0) return pendingTxs;
+
+      setOfflineQueue((prev) => {
+        const existingIds = new Set(prev.map((item) => item.id));
+        const localQueueItems = pendingTxs
+          .filter((tx) => !existingIds.has(tx.id))
+          .map((tx) => ({
+            id: tx.id,
+            receiverName: tx.receiverName,
+            amount: tx.amount,
+            queuedAt: tx.timestamp,
+            method: tx.method,
+            riskLevel: "low",
+          }));
+        return [...prev, ...localQueueItems];
+      });
+
+      return pendingTxs;
+    } catch (err) {
+      console.warn("Failed to load local pending transactions", err);
+      return [];
+    }
+  }
+
   useEffect(() => {
-    const markOnline = () => setIsOnline(true);
+    if (!token) return;
+    let cancelled = false;
+
+    void (async () => {
+      const pendingTxs = await loadLocalPending();
+      if (!cancelled && isOnline && token && pendingTxs.length > 0) {
+        void syncOffline();
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  useEffect(() => {
+    const markOnline = async () => {
+      setIsOnline(true);
+      if (!token) return;
+      const pendingTxs = await loadLocalPending();
+      if (pendingTxs.length > 0) {
+        void syncOffline();
+      }
+    };
     const markOffline = () => setIsOnline(false);
     window.addEventListener("online", markOnline);
     window.addEventListener("offline", markOffline);
@@ -233,7 +287,7 @@ export default function LiveApp() {
       window.removeEventListener("online", markOnline);
       window.removeEventListener("offline", markOffline);
     };
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     if (isOnline && offlineQueue.length > 0 && token) {
@@ -267,7 +321,7 @@ export default function LiveApp() {
     }
 
     const timer = setTimeout(() => {
-      void api<{ score: number; riskLevel: string; reasons: string[] }>(
+      void api<{ score: number; riskLevel: string; reasons: string[]; recommendation?: string }>(
         "/security/assess",
         {
           method: "POST",
@@ -289,7 +343,20 @@ export default function LiveApp() {
       setContacts(data.contacts);
       setTransactions(data.activity);
       setAlerts(data.fraudAlerts);
-      setOfflineQueue(data.offlineQueue);
+
+      const localPendingTxs = await getPendingTransactions();
+      const localQueueItems = localPendingTxs
+        .filter((tx) => !data.offlineQueue.some((item) => item.id === tx.id))
+        .map((tx) => ({
+          id: tx.id,
+          receiverName: tx.receiverName,
+          amount: tx.amount,
+          queuedAt: tx.timestamp,
+          method: tx.method,
+          riskLevel: "low",
+        }));
+
+      setOfflineQueue([...data.offlineQueue, ...localQueueItems]);
       setView((current) =>
         current === "splash" || current === "signin" || current === "verify" ? "home" : current,
       );
@@ -398,6 +465,18 @@ export default function LiveApp() {
       return;
     }
 
+    // Client-side policy: block large transfers or transfers at unusual hours
+    const hourNow = new Date().getHours();
+    const UNWANTED_HOUR_MAX = 5; // 0-5 considered unusual
+    // Preferred thresholds: block mid-sized transfers during odd hours and high-value transfers
+    const UNWANTED_HOUR_MIN_AMOUNT = 2000; // amounts >= ₹2,000 during unwanted hours should be blocked
+    const ABSOLUTE_BLOCK_AMOUNT = 25000; // any transfer above ₹25,000 should be blocked
+
+    if ((hourNow <= UNWANTED_HOUR_MAX && amount >= UNWANTED_HOUR_MIN_AMOUNT) || amount > ABSOLUTE_BLOCK_AMOUNT) {
+      setError('Transaction blocked by policy: unusual time or amount too large');
+      return;
+    }
+
     if (amount > profile.balance) {
       setError(`Insufficient balance. Your current balance is ${formatCurrency(profile.balance)}`);
       return;
@@ -417,6 +496,14 @@ export default function LiveApp() {
         setError("No internet connection. Automatically switching to blockchain mode...");
       }
       
+      // Prevent sending if security assessment recommends blocking
+      if (securityAssessment && (securityAssessment.recommendation === 'block' || securityAssessment.score >= 75)) {
+        setError('Transaction blocked by security policy due to high fraud risk');
+        setLoading(false);
+        setIsSubmitting(false);
+        return;
+      }
+
       if (!isOfflineMode) {
         try {
           await api(
@@ -436,6 +523,15 @@ export default function LiveApp() {
             token,
           );
         } catch (networkErr) {
+          const msg = networkErr instanceof Error ? networkErr.message : String(networkErr);
+          // If the server explicitly blocked the transaction, show the message and abort.
+          if (msg.toLowerCase().includes('blocked') || msg.toLowerCase().includes('fraud')) {
+            setError(msg);
+            setLoading(false);
+            setIsSubmitting(false);
+            return;
+          }
+
           console.warn("Online payment failed, falling back to blockchain queue:", networkErr);
           // Recursively call with forced offline mode if it's a network error
           setSendOffline(true);
@@ -519,8 +615,11 @@ export default function LiveApp() {
   }
 
   async function syncOffline() {
-    if (!token || offlineQueue.length === 0) return;
+    if (!token) return;
     try {
+      const pendingTxs = await getPendingTransactions();
+      if (pendingTxs.length === 0) return;
+
       setLoading(true);
       setSyncProgress(10);
       
@@ -530,7 +629,11 @@ export default function LiveApp() {
         setSyncProgress(i);
       }
 
-      await api("/offline/sync", { method: "POST", body: JSON.stringify({}) }, token);
+      await api("/offline/sync", { method: "POST", body: JSON.stringify({ transactions: pendingTxs }) }, token);
+      for (const tx of pendingTxs) {
+        await markTransactionSynced(tx.id);
+      }
+      setOfflineQueue([]);
       await refreshHome();
       setSyncProgress(0);
     } catch (err) {
@@ -636,8 +739,8 @@ export default function LiveApp() {
             ) : null}
             {isReady && view === "home" ? (
               <HomeScreen
-                home={home}
-                profile={profile}
+                home={home!}
+                profile={profile!}
                 isOnline={isOnline}
                 onRefresh={refreshHome}
                 onSend={() => setView("send")}
@@ -655,7 +758,6 @@ export default function LiveApp() {
                 receiverName={sendReceiverName}
                 amount={sendAmount}
                 note={sendNote}
-                method={sendMethod}
                 offline={sendOffline}
                 isOnline={isOnline}
                 mentions={mentionResults}
@@ -681,7 +783,7 @@ export default function LiveApp() {
             ) : null}
             {isReady && view === "scan" ? (
               <ScanScreen
-                profile={profile}
+                profile={profile!}
                 result={scanResult}
                 onBack={() => setView("home")}
                 onScan={parseDemoQr}
@@ -703,8 +805,7 @@ export default function LiveApp() {
             {isReady && view === "activity" ? (
               <ActivityScreen
                 history={transactions}
-                queue={offlineQueue}
-                onBack={goHome}
+                onBack={() => setView("home")}
                 onViewDetail={loadTransactionDetail}
                 onViewLedger={loadBlockchain}
               />
@@ -718,10 +819,11 @@ export default function LiveApp() {
             ) : null}
             {isReady && view === "profile" ? (
               <ProfileScreen
-                profile={profile}
+                profile={profile!}
                 onBack={() => setView("home")}
                 onToggle={updateSecuritySetting}
                 onSettings={goToProfile}
+                onLock={() => setView("locked")}
               />
             ) : null}
             {isReady && view === "alert" && primaryAlert ? (
@@ -756,7 +858,7 @@ export default function LiveApp() {
               />
             ) : null}
             {view === "blocks" ? (
-              <BlockchainScreen blocks={localBlocks} onBack={goHome} />
+              <BlockchainScreen blocks={localBlocks} onBack={() => setView("home")} />
             ) : null}
           </motion.div>
         </AnimatePresence>
@@ -996,7 +1098,6 @@ function SendScreen({
   receiverName,
   amount,
   note,
-  method,
   offline,
   isOnline,
   mentions,
@@ -1019,7 +1120,6 @@ function SendScreen({
   receiverName: string;
   amount: string;
   note: string;
-  method: string;
   offline: boolean;
   isOnline: boolean;
   mentions: Array<{ id: string; handle: string; name: string; upiId: string }>;
@@ -1462,13 +1562,11 @@ function OfflineScreen({
 
 function ActivityScreen({
   history,
-  queue,
   onBack,
   onViewDetail,
   onViewLedger,
 }: {
   history: Transaction[];
-  queue: any[];
   onBack: () => void;
   onViewDetail: (id: string) => void;
   onViewLedger: () => void;
@@ -1713,11 +1811,13 @@ function ProfileScreen({
   onBack,
   onToggle,
   onSettings,
+  onLock,
 }: {
   profile: UserProfile;
   onBack: () => void;
   onToggle: (key: "biometricEnabled" | "transactionPinEnabled" | "twoFactorEnabled", value: boolean) => void;
   onSettings: () => void;
+  onLock: () => void;
 }) {
   return (
     <section className="screen">
@@ -1747,7 +1847,7 @@ function ProfileScreen({
         <button 
           className="secondary-button large-gap" 
           style={{ marginTop: "24px", color: "#ef4444", borderColor: "#fecaca" }}
-          onClick={() => setView("locked")}
+          onClick={onLock}
         >
           <Shield size={16} />
           Lock App Now
@@ -1935,7 +2035,7 @@ function StatusBar({ isOnline, onToggle }: { isOnline: boolean; onToggle: () => 
 }
 
 function showBottomNav(view: AppView) {
-  return view === "home" || view === "activity" || view === "scan" || view === "profile";
+  return view !== "splash" && view !== "signin" && view !== "verify" && view !== "locked";
 }
 
 function initials(name: string) {

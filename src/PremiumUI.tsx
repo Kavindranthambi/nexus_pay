@@ -56,7 +56,7 @@ const ActionButton = ({ icon: Icon, label, color }: { icon: any, label: string, 
 
 export default function PremiumUI() {
   const [activeTab, setActiveTab] = useState<AppTab>("home");
-  const [balance, setBalance] = useState(48250.60);
+  const [balance] = useState(48250.60);
   const [showConfirm, setShowConfirm] = useState(false);
   const [securityScore, setSecurityScore] = useState(12); // Mock score
 

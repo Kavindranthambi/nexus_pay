@@ -44,6 +44,14 @@ export interface NexusDB extends DBSchema {
       lastSyncedAt: number;
     };
   };
+
+  keys: {
+    key: string;
+    value: {
+      id: string;
+      key: CryptoKey | CryptoKeyPair;
+    };
+  };
 }
 
 let dbPromise: Promise<IDBPDatabase<NexusDB>>;
@@ -87,12 +95,12 @@ export async function initDB() {
  */
 export async function saveKey(id: string, key: CryptoKey | CryptoKeyPair) {
   const db = await initDB();
-  await db.put('keys' as any, { id, key });
+  await db.put('keys', { id, key });
 }
 
 export async function getKey(id: string) {
   const db = await initDB();
-  const entry = await db.get('keys' as any, id);
+  const entry = await db.get('keys', id);
   return entry ? entry.key : null;
 }
 
@@ -156,3 +164,10 @@ export async function saveBlock(block: NexusDB['blocks']['value']) {
   await db.put('blocks', block);
 }
 
+/**
+ * Gets all blocks from the local chain.
+ */
+export async function getAllBlocks() {
+  const db = await initDB();
+  return db.getAll('blocks');
+}

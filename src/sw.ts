@@ -5,7 +5,7 @@ import { BackgroundSyncPlugin } from 'workbox-background-sync';
 import { ExpirationPlugin } from 'workbox-expiration';
 
 // This is required for Vite PWA plugin to inject the manifest
-declare let self: ServiceWorkerGlobalScope;
+declare let self: any;
 
 cleanupOutdatedCaches();
 
@@ -67,6 +67,6 @@ self.addEventListener('install', () => {
 });
 
 // Take over the page immediately
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', (event: any) => {
   event.waitUntil(self.clients.claim());
 });

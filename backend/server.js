@@ -443,12 +443,29 @@ const mlModel = new FraudDetectionML();
 function analyzeRisk(amount, hour, receiverHistoryCount) {
   // Use the ML model to get a prediction based on amount, hour, and payee history
   const mlResult = mlModel.predict(amount, hour, receiverHistoryCount);
-  return {
+  // Apply conservative, rule-based overrides for critical conditions:
+  const result = {
     score: mlResult.score,
     riskLevel: mlResult.riskLevel,
     recommendation: mlResult.recommendation,
-    reasons: mlResult.reasons,
+    reasons: Array.isArray(mlResult.reasons) ? [...mlResult.reasons] : [],
   };
+
+  // Block transfers that happen in unwanted hours when amount is non-trivial
+  const UNWANTED_HOUR_MAX = 5; // 0-5 considered unusual
+  // Preferred thresholds: block mid-sized transfers during odd hours and high-value transfers
+  const UNWANTED_HOUR_MIN_AMOUNT = 2000; // amounts >= ₹2,000 during unwanted hours should be blocked
+  const ABSOLUTE_BLOCK_AMOUNT = 25000; // any transfer above ₹25,000 should be blocked
+
+  if ((hour <= UNWANTED_HOUR_MAX && amount >= UNWANTED_HOUR_MIN_AMOUNT) || amount > ABSOLUTE_BLOCK_AMOUNT) {
+    result.score = Math.max(result.score, 95);
+    result.riskLevel = "high";
+    result.recommendation = "block";
+    if (hour <= UNWANTED_HOUR_MAX && amount >= UNWANTED_HOUR_MIN_AMOUNT) result.reasons.push("Transaction occurs during unusual hours and amount exceeds safe threshold");
+    if (amount > ABSOLUTE_BLOCK_AMOUNT) result.reasons.push("Amount exceeds absolute block threshold");
+  }
+
+  return result;
 }
 
 function buildTransactionDetail(tx) {
@@ -645,6 +662,16 @@ const server = createServer(async (req, res) => {
         const hour = new Date().getHours();
         const receiverHistoryCount = state.transactions.filter((tx) => tx.receiver === body.receiver).length;
         const risk = analyzeRisk(amount, hour, receiverHistoryCount);
+        // If ML recommends blocking this transaction, reject immediately
+        if (risk.recommendation === "block") {
+          // Do not persist the blocked transaction; return explicit 403 with reasons
+          sendJson(res, 403, {
+            success: false,
+            message: "Transaction blocked due to high fraud risk",
+            fraudCheck: risk,
+          });
+          return;
+        }
         const isOffline = Boolean(body.isOffline);
         const status =
           isOffline ? "syncing" : risk.recommendation === "block" ? "flagged" : "completed";
@@ -742,15 +769,52 @@ const server = createServer(async (req, res) => {
       }
 
       if (req.method === "POST" && pathname === "/api/offline/sync") {
-        const queueIds = new Set(state.offlineQueue.map((item) => item.id));
+        const body = await parseBody(req);
+        const incomingOffline = Array.isArray(body.transactions) ? body.transactions : [];
         let synced = 0;
 
+        for (const payload of incomingOffline) {
+          if (!payload || !payload.id || !payload.receiver) continue;
+
+          const transaction = {
+            id: payload.id,
+            sender: state.user.upiId,
+            senderName: state.user.name,
+            receiver: payload.receiver,
+            receiverName: payload.receiverName || payload.receiver,
+            amount: Number(payload.amount || 0),
+            timestamp: Number(payload.timestamp || payload.queuedAt || Date.now()),
+            type: "sent",
+            status: "completed",
+            upiId: payload.receiver,
+            method: payload.method || "blockchain",
+            note: payload.note || "Offline transfer",
+            mentionHandle: null,
+            blockHash: null,
+            blockNumber: null,
+            fraudScore: Number(payload.fraudScore || 0),
+            riskLevel: payload.riskLevel || "low",
+            isOffline: false,
+            encrypted: false,
+            localChainProof: null,
+          };
+
+          const block = makeBlock(state.blocks[state.blocks.length - 1], [transaction]);
+          state.blocks.push(block);
+          transaction.blockHash = block.hash;
+          transaction.blockNumber = block.index;
+          state.user.balance = Number((state.user.balance - transaction.amount).toFixed(2));
+          state.transactions.unshift(transaction);
+          synced += 1;
+        }
+
+        const queueIds = new Set(state.offlineQueue.map((item) => item.id));
         state.transactions = state.transactions.map((tx) => {
           if (!queueIds.has(tx.id)) return tx;
-          synced += 1;
           const block = makeBlock(state.blocks[state.blocks.length - 1], [tx]);
           state.blocks.push(block);
           state.user.balance = Number((state.user.balance - tx.amount).toFixed(2));
+          synced += 1;
           return {
             ...tx,
             status: "completed",

@@ -170,17 +170,18 @@ export class FraudDetectionService {
 
     // Factor 4: New recipient
     const isNewRecipient = !allTransactions.some(t => t.receiver === tx.receiver && t.id !== tx.id);
-    const recipientWeight = isNewRecipient ? 15 : 2;
+    const recipientWeight = isNewRecipient ? (tx.amount > 1000 ? 15 : 6) : 2;
+    const recipientRisk = isNewRecipient && tx.amount > 1000 ? 'medium' : 'low';
     factors.push({
       name: 'Recipient Trust Score',
       weight: recipientWeight,
-      value: isNewRecipient ? 'New recipient' : 'Known recipient',
-      risk: isNewRecipient ? 'medium' : 'low',
+      value: isNewRecipient ? (tx.amount > 1000 ? 'New recipient' : 'New recipient (low value)') : 'Known recipient',
+      risk: recipientRisk,
     });
     totalScore += recipientWeight;
 
     // Factor 5: Device fingerprint
-    const deviceWeight = Math.random() > 0.9 ? 20 : 3;
+    const deviceWeight = Math.random() > 0.98 ? 12 : 1;
     factors.push({
       name: 'Device Fingerprint Match',
       weight: deviceWeight,

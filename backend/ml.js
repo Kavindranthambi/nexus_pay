@@ -46,8 +46,9 @@ export class FraudDetectionML {
     // Additional hardcoded risk penalties to simulate a more complex decision tree combined with LR
     let penalty = 0;
     if (amount > 50000) penalty += 2; // High velocity threshold
+    if (amount > 10000) penalty += 1; // Moderate amount penalty for larger transfers
     if (hour <= 5) penalty += 1.5; // Atypical timing
-    if (historyCount === 0) penalty += 1.8; // Unknown payee
+    if (historyCount === 0) penalty += amount > 1000 ? 1.8 : 0.5; // Unknown payee is less risky for very small amounts
 
     // Final activation
     const probability = this.sigmoid(z + penalty);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { parseSecureQRString, SecureQRPayload } from '../lib/qrCrypto';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 
 interface Props {
   onScanSuccess: (payload: SecureQRPayload) => void;
@@ -48,7 +48,6 @@ export const SecureQRScanner: React.FC<Props> = ({ onScanSuccess }) => {
             }
         }}
         components={{
-            audio: false,
             onOff: true,
             torch: true
         }}
